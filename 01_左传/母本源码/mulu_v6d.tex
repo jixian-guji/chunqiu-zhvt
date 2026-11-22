@@ -1,0 +1,207 @@
+\documentclass{zhvt-chunqiu}
+
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{graphicx}
+% tikz 走 xcolor；cls 绘图走 LaTeX3 内核色表，两套色名必须分开
+\definecolor{jmarkbrown}{HTML}{86592D}
+\ExplSyntaxOn
+\color_set:nnn { framebrown } { rgb } { 0.5255 , 0.3490 , 0.1765 }
+\ExplSyntaxOff
+
+\zhvtset{
+  main font        = GenRyuMin2TW-SB,
+  main font path   = C:/Users/Administrator/texmf/fonts/opentype/public/GenRyuMin2TW/,
+  jiazhu font      = GenRyuMin2TW-M,
+  jiazhu font path = C:/Users/Administrator/texmf/fonts/opentype/public/GenRyuMin2TW/,
+  jiazhu half size = false,
+  line chars = 21,
+  shukou title chars = 4,
+  shukou page number chars = 7,
+  grid color = framebrown,
+}
+
+% 回 class 原值：年题 / 章题 / 书口 / 传文各层天然落在列心
+% ★ back 分栏独立微调：只修左半叶传文，不动 front、书口与其余各层
+\ExplSyntaxOn
+\dim_set:Nn \l__zhvt_frame_y_shift_dim { -61.4mm }
+\dim_set:Nn \l__cq_back_shift_dim { -4.5pt }
+% 书口字顶对齐带来的左偏，在此按字号分别归零
+\dim_set:Nn \l__cq_shukou_shift_dim { -6.048pt }
+\dim_set:Nn \l__cq_shukou_small_shift_dim { 0pt }
+\dim_set:Nn \l__cq_chapter_shift_dim { -1.578pt }
+\dim_set:Nn \l__cq_page_down_dim { 21.419pt }
+% 书名 / 章题在列内方向下移，居中于「天头→鱼尾」与「鱼尾→页码分割线」
+\dim_set:Nn \l__cq_title_down_dim { 0pt }
+\dim_set:Nn \l__cq_chapter_down_dim { 0pt }
+\ExplSyntaxOff
+
+% 释文：中易仿宋，竖排只写 +vert；棕色固化进字体族（flowfram 拆列不丢 \color）
+\newCJKfontfamily{\chuanfont}[Path=C:/Windows/Fonts/, RawFeature={vertical:+vert}, Color=86592D]{simfang.ttf}
+% 反白题头字：方正小篆体（简体码位映篆形）；显式 +vert，勿省略（省略会侧躺）
+\newCJKfontfamily{\markfont}[Path=C:/git/vRain/fonts/, RawFeature={vertical:+vert}]{FZxiaozhuanti.ttf}
+% 书口字：与主字体同款、棕化
+\newCJKfontfamily{\shukoufont}[Path=C:/Users/Administrator/texmf/fonts/opentype/public/GenRyuMin2TW/, RawFeature={vertical:+vert:+vhal}, Color=86592D]{GenRyuMin2TW-SB}
+
+\ExplSyntaxOn
+\cs_set_protected:Nn \__zhvt_set_shukou_content: {
+  % ① 鱼尾之上：title 框留空书名，嵌《史记》同款朱印（7mm × 33.8mm）
+  \setstaticcontents * { title } {
+    \vbox_to_ht:nn { \l__zhvt_baseline_skip_dim } {
+      \vskip 9.1pt
+      \hbox_to_wd:nn { \l__zhvt_shukou_title_height_dim } {
+        \hfil
+        \rotatebox [ origin = c ] { 90 } {
+          \includegraphics [ width = 7mm , height = 33.8mm ] { yshs.png }
+        }
+        \hfil
+      }
+    }
+  }
+  % ② 鱼尾之下：书名 + 章题合并为同一列
+  \setdynamiccontents * { chapter } {
+    \shukoufont \fontsize { 21.6 } { \l__zhvt_baseline_skip_dim } \selectfont
+    \hbox to \l__zhvt_shukou_chapter_title_height_dim {
+      \l__zhvt_title_str \quad
+      { \fontsize { 23.4 } { \l__zhvt_baseline_skip_dim } \selectfont
+        \l__zhvt_chapter_title_tl }
+      \hfil
+    }
+  }
+  % ③ 页码：v4.5 原样
+  \setdynamiccontents * { page~number } {
+    \shukoufont \fontsize { 21.6 } { \l__zhvt_baseline_skip_dim } \selectfont
+    \quad 目\zhnum { page }
+  }
+}
+\ExplSyntaxOff
+
+% 年份居中单列（同样稿六）
+\ExplSyntaxOn
+% 目录年条：名称补到 8 字位（全角空格），后接 1.5em 间隔与中文页码
+\NewDocumentCommand { \mulurow } { m }
+  {
+    \tl_set:Nx \l_tmpa_tl { \zhnum { page } }
+    \tl_set:Nn \l_tmpb_tl { #1 }
+    \int_step_inline:nn { 8 - \str_count:n { #1 } }
+      { \tl_put_right:Nn \l_tmpb_tl { 　 } }
+    \addtocontents { cqmulu }
+      { \par \hspace { 3.5em } \l_tmpb_tl \hspace { 1.5em } \l_tmpa_tl }
+  }
+% 目录类目：十二公分隔行，不带页码
+\NewDocumentCommand { \mulurowcat } { m }
+  { \addtocontents { cqmulu } { \par \hspace { 3.5em } #1 } }
+\ExplSyntaxOff
+
+\newcommand{\nian}[2]{%
+  \par\noindent\hspace*{#1em}\zhvph #2\mulurow{#2}\par
+}
+
+% ★ 题头：沿用样稿六「固定 21pt + preface 独立成列」。
+%   use as bounding box 把文字流占位锁在 21pt 方格，绘制内容放大到 37pt 框，
+%   故字大一号但列心、折列、页数、前后文位置一概不变。
+%   可选参数 #1 = 绘图 y 偏移（TikZ y ↔ 显示 x），补偿左右两半 frame 的半列相位。
+\newcommand{\jmark}[2][0pt]{%
+  {\fontsize{21}{21}\selectfont
+   \begin{preface}%
+     \begin{tikzpicture}[baseline={(0,0)}]
+       \path[use as bounding box]
+         (-10.5pt,-10.5pt) rectangle (10.5pt,10.5pt);
+       \begin{scope}[yshift=#1, xshift=-18pt]
+         \fill[jmarkbrown, rounded corners=5pt]
+           (-18.5pt,-18.5pt) rectangle (18.5pt,18.5pt);
+         \node[text=white, inner sep=0pt, anchor=center]
+           at (2pt,10.2pt) {\markfont\fontsize{30.6}{30.6}\selectfont #2};
+       \end{scope}
+     \end{tikzpicture}%
+   \end{preface}}%
+}
+
+% 句读统一成圆圈：句（\ju）与读（\dou）同形，彻底不出现顿号笔画。
+% 读仍停在读的位置，不升格成句末。\juink 让传文段内的圈跟着变棕、不混黑点。
+\newcommand{\juink}{black}
+\ExplSyntaxOn
+\RenewDocumentCommand{\ju}{}{%
+  \hbox_overlap_left:n {
+    \draw_begin:
+    \exp_args:Ne \color_stroke:n { \juink }
+    \draw_path_moveto:n { 0 , 0 }
+    \draw_linewidth:n { 0.02em}
+    \draw_path_circle:nn { -0.06em , 0.62em } { 0.075em }
+    \draw_path_use_clear:n { stroke }
+    \draw_end:
+  }
+  \CJKglue
+}
+\RenewDocumentCommand{\dou}{}{%
+  \hbox_overlap_left:n {
+    \draw_begin:
+    \exp_args:Ne \color_stroke:n { \juink }
+    \draw_path_moveto:n { 0 , 0 }
+    \draw_linewidth:n { 0.02em}
+    \draw_path_circle:nn { -0.06em , 0.62em } { 0.075em }
+    \draw_path_use_clear:n { stroke }
+    \draw_end:
+  }
+  \CJKglue
+}
+\ExplSyntaxOff
+
+% 传文：单列、仿宋、小一号、棕色；每段只写一行，折列交给 class
+\ExplSyntaxOn
+\NewDocumentCommand { \chuanpara } { m }
+  {
+    \hspace*{2em}
+    { \chuanfont \fontsize { 8.4mm } { \l__zhvt_baseline_skip_dim } \selectfont
+      \renewcommand{\juink}{framebrown} #1 } \\
+  }
+\ExplSyntaxOff
+
+\title{春秋左传}[春秋左傳]
+\author{春秋左氏传}
+\maker{闲叟漫记·重制}
+
+\ExplSyntaxOn
+\RenewDocumentCommand \chapter { s o m o } {%
+    \int_compare:nNnTF { \value{thisframe} } = { 2 }      { \typeout{XXP-back-2newpage p=\thepage}\newpage\newpage }      { \clearpage }
+    \tl_set:Nn \l_tmpa_tl { #3 }
+    \IfValueTF { #2 }
+      { \tl_set:Nn \l__zhvt_chapter_title_tl { #2 } }
+      { \tl_set_eq:NN \l__zhvt_chapter_title_tl \l_tmpa_tl }
+    \IfBooleanF { #1 }
+      {
+        \refstepcounter { chapter }
+        \tl_put_right:Nn \l_tmpa_tl { 第\zhnum { chapter } }
+        \tl_if_blank:nTF { #2 } { }
+          { \tl_put_right:Nn \l__zhvt_chapter_title_tl { 第\zhnum { chapter } } }
+      }
+    \tl_set:Nn \l_tmpb_tl {%
+        \par \hspace { \int_use:N \l__zhvt_chapter_indent_int em}
+        \l_tmpa_tl
+    }%
+    \addtocontents { toc } { \l_tmpb_tl }%
+    \skip_horizontal:n
+      { \l__zhvt_font_size_dim * \l__zhvt_chapter_indent_int }
+    \l_tmpa_tl
+    \IfNoValueF { #4 } { \jiazhu { #4 } }
+    \par
+    \thispagestyle { empty }
+}
+\ExplSyntaxOff
+
+\xeCJKDeclareCharClass{CJK}{"2170->"217F}
+
+% ===== 卷首总目（独立成册，不写回 .toc）=====
+\ExplSyntaxOn
+\tl_set:Nn \l__zhvt_chapter_title_tl { 目錄 }
+\ExplSyntaxOff
+\RenewDocumentCommand \tableofcontents { }
+  {
+    春秋左傳目錄
+    \input { mulu_v6d_contents.tex }
+  }
+
+\begin{document}
+\gridall
+\tableofcontents
+\end{document}
